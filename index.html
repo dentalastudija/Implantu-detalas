@@ -135,6 +135,11 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
     <div class="hd"><h3>Izvēlētās detaļas</h3><button class="allds" id="allDs" type="button">Visas no DS</button></div>
     <ul id="selL"></ul>
   </div>
+  <div class="sel" id="selA" hidden>
+    <div class="hd"><h3>Analogi</h3><button class="allds" id="allDsA" type="button">Visi analogi no DS</button></div>
+    <p class="mute" style="margin:0 0 4px;font-size:13px">Analogam “No DS” atzīmē atsevišķi — tas var nākt no piegādātāja arī tad, ja bāze ir no DS.</p>
+    <ul id="selAL"></ul>
+  </div>
   <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus visām bāzēm</button>
   <p class="anaR" id="anaR" hidden></p>
   <input type="search" id="q" placeholder="Meklēt pēc koda vai nosaukuma" aria-label="Meklēt detaļu">
@@ -210,8 +215,9 @@ function renderParts(){
   renderSel();update();
 }
 function renderSel(){
-  const c=chosen();const box=$("sel");box.hidden=!c.length;const ul=$("selL");ul.textContent="";
-  c.forEach(x=>{const li=document.createElement("li");if(x.ds)li.className="ds";
+  const isA=x=>/analogs/i.test(x.name);const all=chosen();const c=all.filter(x=>!isA(x)),ca=all.filter(isA);
+  $("sel").hidden=!c.length;$("selA").hidden=!ca.length;$("selL").textContent="";$("selAL").textContent="";
+  all.forEach(x=>{const ul=$(isA(x)?"selAL":"selL");const li=document.createElement("li");if(x.ds)li.className="ds";
     const lb=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=x.ds;cb.disabled=saved;
     cb.onchange=()=>{if(saved)return;ds[x.code]=cb.checked;if(!cb.checked)delete ds[x.code];renderParts()};
     const t=document.createElement("span");t.textContent=`${x.code} — ${x.name}`+(x.teeth?` · zobs ${x.teeth.split(",").join(", ")}`:"")+(x.ds?" · no DS"+(x.vb?" (+80 €/gab.)":""):"");
@@ -222,7 +228,8 @@ function renderSel(){
       const done=anaDone[x.code]&&qty[anaDone[x.code]];ab.disabled=saved||!!done;ab.textContent=done?"✓ analogs":"+ analogs";
       ab.setAttribute("aria-label","Pievienot analogu detaļai "+x.code);ab.onclick=()=>addAnalogs([x.code]);li.append(ab)}
     li.append(q);ul.append(li)});
-  const all=c.length&&c.every(x=>x.ds);const b=$("allDs");b.textContent=all?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved;
+  const b=$("allDs");b.textContent=c.length&&c.every(x=>x.ds)?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved;
+  const ba=$("allDsA");ba.textContent=ca.length&&ca.every(x=>x.ds)?"Noņemt analogiem No DS":"Visi analogi no DS";ba.disabled=saved;
 }
 function anaFor(p){
   const n=p.name,b=p.brand||"",t=n+" "+p.code;
@@ -365,7 +372,10 @@ $("findF").addEventListener("submit",async e=>{
 
 $("q").addEventListener("input",renderParts);
 $("anaB").addEventListener("click",()=>addAnalogs());
-$("allDs").addEventListener("click",()=>{if(saved)return;const c=chosen();const all=c.every(x=>x.ds);c.forEach(x=>{if(all)delete ds[x.code];else ds[x.code]=true});renderParts()});
+const dsAll=an=>{if(saved)return;const c=chosen().filter(x=>/analogs/i.test(x.name)===an);const all=c.every(x=>x.ds);c.forEach(x=>{if(all)delete ds[x.code];else ds[x.code]=true});renderParts()};
+$("allDsA").addEventListener("click",()=>dsAll(true));
+$("allDs").addEventListener("click",()=>dsAll(false));
+if(0)$("allDs").addEventListener("click",()=>{if(saved)return;const c=chosen();const all=c.every(x=>x.ds);c.forEach(x=>{if(all)delete ds[x.code];else ds[x.code]=true});renderParts()});
 $("incPat").addEventListener("change",showMsg);
 
 $("saveB").addEventListener("click",async()=>{
