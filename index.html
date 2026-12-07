@@ -321,7 +321,10 @@ function message(){
   const c=chosen();const L=["*Implantu detaļu pasūtījums*","Orderis: "+order.order_number];
   if(order.doctor)L.push("Ārsts: "+order.doctor);
   if($("incPat").checked&&order.patient)L.push("Pacients: "+order.patient);
-  L.push("");c.forEach(x=>L.push(`• ${x.code} — ${x.name} — ${x.qty} gab.`+(x.teeth?" — zobs "+x.teeth.split(",").join(", "):"")+(x.ds?" — no DS":"")));
+  const ln=x=>`• ${x.code} — ${x.name} — ${x.qty} gab.`+(x.teeth?" — zobs "+x.teeth.split(",").join(", "):"")+(x.ds?" — no DS":"");
+  const isA=x=>/analogs/i.test(x.name);const pa=c.filter(x=>!isA(x)),an=c.filter(isA);
+  if(pa.length){L.push("","Implantu detaļas:");pa.forEach(x=>L.push(ln(x)))}
+  if(an.length){L.push("","Analogi:");an.forEach(x=>L.push(ln(x)))}
   const n=$("note").value.trim();if(n)L.push("","Piezīme: "+n);
   L.push("","Dentālā Studija");
   return L.join("\n");
