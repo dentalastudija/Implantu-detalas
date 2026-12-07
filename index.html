@@ -49,6 +49,10 @@ button:disabled{opacity:.45;cursor:default}
 .pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--blue2);color:var(--blue);white-space:nowrap}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
 dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
+.exo{margin-top:12px;padding:12px;border-radius:12px;background:var(--blue2)}
+.exo h3{margin:0 0 6px;font:600 15px "Inter Tight",Inter,sans-serif;color:var(--blue)}
+.exo ul{margin:6px 0 0;padding-left:18px;font-size:14px}.exo li{margin:3px 0}
+.exo .src{font-size:12px;color:var(--mute)}.exo button{margin-top:10px;width:100%}
 .warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--amb2);color:var(--amb);font-size:14px}
 .err{color:var(--red)}
 </style>
@@ -82,6 +86,7 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
     <dt>Klīnika</dt><dd id="oCli"></dd>
   </dl>
   <div id="oWarn"></div>
+  <div id="oExo"></div>
 </section>
 
 <style>
@@ -153,7 +158,7 @@ a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;bor
 {
 const $=id=>document.getElementById(id);
 const SB_URL="https://vlpvndwbqemlyahckafa.supabase.co",SB_KEY="sb_publishable_oNQ1pHPMARgcnJaoc6mVSg_xVcVUqhG";
-let sb=null,cat=[],order=null,qty={},ds={},saved=false;
+let sb=null,cat=[],order=null,qty={},ds={},zt={},saved=false;
 async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw error;return data}
 const errText=e=>{const s=String(e&&(e.message||e.code)||e);if(/Failed to fetch|NetworkError/i.test(s))return "Nav interneta savienojuma";return s.slice(0,160)};
 
@@ -165,7 +170,7 @@ function renderParts(){
     const d=document.createElement("div");
     const nm=document.createElement("div");nm.className="nm";nm.textContent=p.name;
     if(p.is_variobase){const v=document.createElement("span");v.className="vb";v.textContent="Variobase";nm.append(v)}
-    const cd=document.createElement("div");cd.className="cd";cd.textContent=p.code+(p.brand?" · "+p.brand:"");
+    const cd=document.createElement("div");cd.className="cd";cd.textContent=p.code+(p.brand?" · "+p.brand:"")+(n&&zt[p.code]?" · zobs "+zt[p.code]:"");
     d.append(nm,cd);
     if(n){const b=document.createElement("button");b.type="button";b.className="dsb";
       b.setAttribute("aria-pressed",ds[p.code]?"true":"false");
@@ -181,8 +186,8 @@ function renderParts(){
   if(!ul.children.length){const li=document.createElement("li");li.className="mute";li.textContent="Nekas nav atrasts";ul.append(li)}
   update();
 }
-function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c]}renderParts()}
-function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code]}))}
+function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c]}renderParts()}
+function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code],teeth:zt[p.code]||""}))}
 function update(){
   const c=chosen();const tot=c.reduce((s,x)=>s+x.qty,0);const vb=c.filter(x=>x.vb&&x.ds).reduce((s,x)=>s+x.qty,0);
   const nds=c.filter(x=>x.ds).reduce((s,x)=>s+x.qty,0);
@@ -198,13 +203,37 @@ function message(){
   const c=chosen();const L=["*Implantu detaļu pasūtījums*","Orderis: "+order.order_number];
   if(order.doctor)L.push("Ārsts: "+order.doctor);
   if($("incPat").checked&&order.patient)L.push("Pacients: "+order.patient);
-  L.push("");c.forEach(x=>L.push(`• ${x.code} — ${x.name} — ${x.qty} gab.`+(x.ds?" — no DS":"")));
+  L.push("");c.forEach(x=>L.push(`• ${x.code} — ${x.name} — ${x.qty} gab.`+(x.teeth?" — zobs "+x.teeth.split(",").join(", "):"")+(x.ds?" — no DS":"")));
   const n=$("note").value.trim();if(n)L.push("","Piezīme: "+n);
   L.push("","Dentālā Studija");
   return L.join("\n");
 }
 function showMsg(){const t=message();$("msg").textContent=t;$("waB").href="https://wa.me/?text="+encodeURIComponent(t)}
 
+function showExo(ex){
+  const box=$("oExo");box.textContent="";
+  if(!ex||!ex.teeth||!ex.teeth.length)return;
+  const card=document.createElement("div");card.className="exo";
+  const h=document.createElement("h3");h.textContent="No exocad projekta";card.append(h);
+  const src=document.createElement("div");src.className="src";
+  src.textContent=ex.folder+(ex.mtime?" · "+new Date(ex.mtime).toLocaleDateString("lv-LV"):"");card.append(src);
+  const ul=document.createElement("ul");
+  ex.teeth.forEach(t=>{const li=document.createElement("li");
+    const disp=(t.display||"").split(":").slice(0,2).join(": ").replace(/®/g,"");
+    li.textContent="Zobs "+t.tooth+": "+disp+((t.items&&t.items.length)?"":" — nav atrasts katalogā, izvēlies manuāli");
+    ul.append(li)});
+  card.append(ul);
+  const known=(ex.items||[]).filter(x=>cat.some(p=>p.code===x.code));
+  const fill=()=>{known.forEach(x=>{qty[x.code]=x.qty;if(x.teeth)zt[x.code]=x.teeth});renderParts()};
+  if(ex.teeth_mismatch){
+    const w=document.createElement("p");w.className="warn";w.style.margin="8px 0 0";
+    w.textContent="Uzmanību: exocad projekta zobi nesakrīt ar ordera zobiem. Iespējams, tas ir cits darbs.";card.append(w);
+  }else if(known.length&&!Object.keys(qty).length){fill()}
+  if(known.length){const b=document.createElement("button");b.type="button";b.className="sec";
+    b.textContent=ex.teeth_mismatch?"Tomēr atzīmēt šīs detaļas":"Atzīmēts sarakstā ✓ — atzīmēt vēlreiz";
+    b.onclick=()=>{if(!saved){fill();b.textContent="Atzīmēts sarakstā ✓"}};card.append(b)}
+  box.append(card);
+}
 $("findF").addEventListener("submit",async e=>{
   e.preventDefault();if(!sb)return;
   const n=$("num").value.replace(/\D/g,"");const fm=$("findMsg");
@@ -213,7 +242,7 @@ $("findF").addEventListener("submit",async e=>{
   try{
     const o=await rpc("implant_lookup",{p_num:n});
     if(!o){fm.className="mute err";fm.textContent="Orderis DS-P"+n.padStart(4,"0")+" nav atrasts";return}
-    fm.textContent="";order=o;saved=false;qty={};ds={};$("note").value="";$("q").value="";
+    fm.textContent="";order=o;saved=false;qty={};ds={};zt={};$("note").value="";$("q").value="";
     $("oNum").textContent=o.order_number;$("oStat").textContent=({new:"Jauns",in_progress:"Darbā",ready:"Gatavs",delivered:"Nodots",cancelled:"Atcelts"})[o.status]||o.status;
     $("oDoc").textContent=o.doctor||"—";$("oPat").textContent=o.patient||"—";$("oCli").textContent=o.clinic||"—";
     const w=$("oWarn");w.textContent="";
@@ -221,6 +250,7 @@ $("findF").addEventListener("submit",async e=>{
     if(o.has_pavadzime)add("Šim orderim pavadzīme jau ir izrakstīta, tāpēc 80 € automātiski netiks pievienoti.");
     if(o.previous&&o.previous.length)add(`Šim orderim detaļas jau pasūtītas ${o.previous.length}× (pēdējo reizi ${new Date(o.previous[0].at).toLocaleString("lv-LV",{dateStyle:"short",timeStyle:"short"})}).`);
     ["ord","partsC"].forEach(id=>{$(id).hidden=false});$("ord").style.display="block";$("msgC").hidden=true;$("bar").hidden=false;
+    showExo(o.exocad);
     renderParts();$("ord").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(err){fm.className="mute err";fm.textContent="Kļūda: "+errText(err)}
   finally{$("findB").disabled=false}
@@ -231,7 +261,7 @@ $("incPat").addEventListener("change",showMsg);
 
 $("saveB").addEventListener("click",async()=>{
   const b=$("saveB");b.disabled=true;b.textContent="Saglabā…";
-  const items=chosen().map(x=>({code:x.code,name:x.name,qty:x.qty,from_ds:x.ds}));
+  const items=chosen().map(x=>({code:x.code,name:x.name,qty:x.qty,from_ds:x.ds,teeth:x.teeth}));
   const anyDs=items.some(x=>x.from_ds);
   const num=order.order_number.replace(/\D/g,"");
   try{
@@ -252,7 +282,7 @@ $("copyB").addEventListener("click",async()=>{
   catch(e){const r=document.createRange();r.selectNodeContents($("msg"));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Iezīmēts — kopē"}
   setTimeout(()=>{b.textContent="Kopēt tekstu"},2000);
 });
-$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
+$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};zt={};["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
 
 async function start(session){
   const c=$("conn");
