@@ -328,6 +328,12 @@ function message(){
 }
 function showMsg(){const t=message();$("msg").textContent=t;$("waB").href="https://wa.me/?text="+encodeURIComponent(t)}
 
+function cleanDisp(d){
+  const sb=/scan ?body|scan post|\bSB\b|\bIO\b/i;
+  return String(d||"").replace(/®/g,"").split(":")
+    .map(seg=>seg.split(" - ").filter(x=>!sb.test(x)).join(" - ").trim())
+    .filter(seg=>seg&&!sb.test(seg)).join(": ");
+}
 function showExo(ex){
   const box=$("oExo");box.textContent="";
   if(!ex||!ex.teeth||!ex.teeth.length)return;
@@ -337,7 +343,7 @@ function showExo(ex){
   src.textContent=ex.folder+(ex.mtime?" · "+new Date(ex.mtime).toLocaleDateString("lv-LV"):"");card.append(src);
   const ul=document.createElement("ul");
   ex.teeth.forEach(t=>{const li=document.createElement("li");
-    const disp=(t.display||"").split(":").slice(0,2).join(": ").replace(/®/g,"");
+    const disp=cleanDisp(t.display);
     li.textContent="Zobs "+t.tooth+": "+disp+((t.items&&t.items.length)?"":" — nav atrasts katalogā, izvēlies manuāli");
     ul.append(li)});
   card.append(ul);
