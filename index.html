@@ -122,6 +122,8 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
 .sel li:first-child{border-top:0}
 .sel label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer;min-height:44px}
 .sel input{width:22px;height:22px;flex:none;accent-color:var(--amb)}
+.sel .ab{min-height:36px;padding:0 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--blue2);color:var(--blue);white-space:nowrap}
+.sel .ab:disabled{opacity:1;background:none;color:var(--mute)}
 .sel .q{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sel li.ds{color:var(--amb)}
 .allds{min-height:36px;padding:0 12px;font-size:14px;background:none;color:var(--blue);text-decoration:underline}
@@ -133,7 +135,7 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
     <div class="hd"><h3>Izvēlētās detaļas</h3><button class="allds" id="allDs" type="button">Visas no DS</button></div>
     <ul id="selL"></ul>
   </div>
-  <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus izvēlētajiem implantiem</button>
+  <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus visām bāzēm</button>
   <p class="anaR" id="anaR" hidden></p>
   <input type="search" id="q" placeholder="Meklēt pēc koda vai nosaukuma" aria-label="Meklēt detaļu">
   <p class="fee" id="fee"></p>
@@ -176,7 +178,7 @@ a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;bor
 {
 const $=id=>document.getElementById(id);
 const SB_URL="https://vlpvndwbqemlyahckafa.supabase.co",SB_KEY="sb_publishable_oNQ1pHPMARgcnJaoc6mVSg_xVcVUqhG";
-let sb=null,cat=[],order=null,qty={},ds={},zt={},alt={},saved=false;
+let sb=null,cat=[],order=null,qty={},ds={},zt={},alt={},anaDone={},exoAn=[],saved=false;
 async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw error;return data}
 const errText=e=>{const s=String(e&&(e.message||e.code)||e);if(/Failed to fetch|NetworkError/i.test(s))return "Nav interneta savienojuma";return s.slice(0,160)};
 
@@ -214,7 +216,12 @@ function renderSel(){
     cb.onchange=()=>{if(saved)return;ds[x.code]=cb.checked;if(!cb.checked)delete ds[x.code];renderParts()};
     const t=document.createElement("span");t.textContent=`${x.code} — ${x.name}`+(x.teeth?` · zobs ${x.teeth.split(",").join(", ")}`:"")+(x.ds?" · no DS"+(x.vb?" (+80 €/gab.)":""):"");
     lb.append(cb,t);const q=document.createElement("span");q.className="q";q.textContent=x.qty+" gab.";
-    li.append(lb,q);ul.append(li)});
+    li.append(lb);
+    const pp=cat.find(z=>z.code===x.code);
+    if(pp&&!/analogs/i.test(pp.name)&&anaFor(pp)){const ab=document.createElement("button");ab.type="button";ab.className="ab";
+      const done=anaDone[x.code]&&qty[anaDone[x.code]];ab.disabled=saved||!!done;ab.textContent=done?"✓ analogs":"+ analogs";
+      ab.setAttribute("aria-label","Pievienot analogu detaļai "+x.code);ab.onclick=()=>addAnalogs([x.code]);li.append(ab)}
+    li.append(q);ul.append(li)});
   const all=c.length&&c.every(x=>x.ds);const b=$("allDs");b.textContent=all?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved;
 }
 function anaFor(p){
@@ -249,38 +256,42 @@ function anaFor(p){
   if(!a)return null;a=a.filter(c=>cat.some(x=>x.code===c));
   return a.length?{codes:a,sec}:null;
 }
-function addAnalogs(){
+function anaPick(p){
+  const m=anaFor(p);if(!m)return null;
+  const tt=String(zt[p.code]||"").split(",").filter(Boolean);
+  const ex=exoAn.find(a=>tt.length&&String(a.teeth||"").split(",").some(t=>tt.includes(t)));
+  if(ex&&cat.some(x=>x.code===ex.code))m.codes=[ex.code,...m.codes.filter(c=>c!==ex.code)];
+  return m;
+}
+function addAnalogs(only){
   if(saved)return;
-  const g={};const skipped=[];
-  cat.filter(p=>qty[p.code]).forEach(p=>{
-    if(/analogs/i.test(p.name))return;
-    const m=anaFor(p);
-    if(!m){if(!/skrūve|\bscrew\b(?!-)/i.test(p.name))skipped.push(p.code);return}
-    const k=m.codes[0];const e=g[k]||(g[k]={codes:m.codes,pri:0,sec:0,teeth:new Set(),allT:true});
-    e[m.sec?"sec":"pri"]+=qty[p.code];
-    if(zt[p.code])String(zt[p.code]).split(",").map(x=>x.trim()).filter(Boolean).forEach(x=>e.teeth.add(x));else e.allT=false;
-  });
-  const added=[];
-  Object.entries(g).forEach(([k,e])=>{
-    const cur=e.codes.find(c=>qty[c])||k;
-    let n=e.pri||e.sec;if(e.allT&&e.teeth.size)n=e.teeth.size;
-    if((qty[cur]||0)<n){qty[cur]=n;added.push(cur)}
-    if(e.teeth.size&&!zt[cur])zt[cur]=[...e.teeth].sort().join(",");
-    if(e.codes.length>1)alt[cur]=e.codes;
+  const parts=cat.filter(p=>qty[p.code]&&!/analogs/i.test(p.name)&&(!only||only.includes(p.code)));
+  const plan=[];const skipped=[];
+  parts.forEach(p=>{if(anaDone[p.code]&&qty[anaDone[p.code]])return;const m=anaPick(p);
+    if(!m){if(!/skrūve|\bscrew\b(?!-)/i.test(p.name))skipped.push(p.code);return}plan.push({p,m})});
+  // ja izvēlas visus: scanbody/pin neskaita, ja tam pašam analogam ir bāze
+  const fin=only?plan:plan.filter(x=>!x.m.sec||!plan.some(y=>!y.m.sec&&y.m.codes[0]===x.m.codes[0]));
+  const added={};
+  fin.forEach(({p,m})=>{
+    const a=m.codes.find(c=>qty[c]&&alt[c])||m.codes[0];
+    qty[a]=Math.min(99,(qty[a]||0)+qty[p.code]);added[a]=(added[a]||0)+qty[p.code];anaDone[p.code]=a;
+    if(zt[p.code]){const s=new Set(String(zt[a]||"").split(",").filter(Boolean));String(zt[p.code]).split(",").forEach(t=>t&&s.add(t));zt[a]=[...s].sort().join(",")}
+    if(m.codes.length>1)alt[a]=m.codes;
   });
   const r=$("anaR");r.hidden=false;
-  if(!Object.keys(g).length){r.className="anaR warn";r.textContent="Vispirms izvēlies Ti base, abatmentu vai scanbody — tad varēšu pielikt analogu."}
-  else{r.className="anaR ok";r.textContent=added.length?`Pievienoti digitālie analogi: ${added.map(c=>c+" × "+qty[c]).join(", ")}.`:"Analogi jau ir sarakstā.";
-    if(Object.keys(g).some(k=>g[k].codes.length>1))r.textContent+=" Pārbaudi izmēru — pie analoga var izvēlēties citu.";}
-  if(skipped.length)r.textContent+=` Bez analoga: ${skipped.join(", ")}.`;
+  if(!parts.length){r.className="anaR warn";r.textContent="Vispirms izvēlies bāzi vai abatmentu — tad varēšu pielikt analogu."}
+  else if(!fin.length&&!skipped.length){r.className="anaR ok";r.textContent="Analogi jau ir pievienoti."}
+  else{r.className="anaR ok";r.textContent=Object.keys(added).length?`Pievienots: ${Object.entries(added).map(([c,n])=>c+" × "+n).join(", ")}.`:"";
+    if(Object.keys(added).some(c=>alt[c]&&alt[c].length>1))r.textContent+=" Pārbaudi izmēru — pie analoga var izvēlēties citu.";
+    if(skipped.length)r.textContent+=` Bez analoga: ${skipped.join(", ")}.`;}
   renderParts();
 }
 function swapCode(from,to){
   if(saved||from===to)return;
   qty[to]=(qty[to]||0)+qty[from];if(ds[from])ds[to]=true;if(zt[from]&&!zt[to])zt[to]=zt[from];alt[to]=alt[from];
-  delete qty[from];delete ds[from];delete zt[from];delete alt[from];renderParts();
+  Object.keys(anaDone).forEach(k=>{if(anaDone[k]===from)anaDone[k]=to});delete qty[from];delete ds[from];delete zt[from];delete alt[from];renderParts();
 }
-function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c];delete alt[c]}renderParts()}
+function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c];delete alt[c];delete anaDone[c]}renderParts()}
 function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code],teeth:zt[p.code]||""}))}
 function update(){
   const c=chosen();const tot=c.reduce((s,x)=>s+x.qty,0);const vb=c.filter(x=>x.vb&&x.ds).reduce((s,x)=>s+x.qty,0);
@@ -318,7 +329,9 @@ function showExo(ex){
     ul.append(li)});
   card.append(ul);
   const known=(ex.items||[]).filter(x=>cat.some(p=>p.code===x.code));
-  const fill=()=>{known.forEach(x=>{qty[x.code]=x.qty;if(x.teeth)zt[x.code]=x.teeth});renderParts()};
+  const isAn=x=>/analogs/i.test((cat.find(p=>p.code===x.code)||{}).name||"");
+  exoAn=known.filter(isAn);
+  const fill=()=>{known.filter(x=>!isAn(x)).forEach(x=>{qty[x.code]=x.qty;if(x.teeth)zt[x.code]=x.teeth});renderParts()};
   if(ex.teeth_mismatch){
     const w=document.createElement("p");w.className="warn";w.style.margin="8px 0 0";
     w.textContent="Uzmanību: exocad projekta zobi nesakrīt ar ordera zobiem. Iespējams, tas ir cits darbs.";card.append(w);
@@ -336,7 +349,7 @@ $("findF").addEventListener("submit",async e=>{
   try{
     const o=await rpc("implant_lookup",{p_num:n});
     if(!o){fm.className="mute err";fm.textContent="Orderis DS-P"+n.padStart(4,"0")+" nav atrasts";return}
-    fm.textContent="";order=o;saved=false;qty={};ds={};zt={};alt={};$("anaR").hidden=true;$("note").value="";$("q").value="";
+    fm.textContent="";order=o;saved=false;qty={};ds={};zt={};alt={};anaDone={};exoAn=[];$("anaR").hidden=true;$("note").value="";$("q").value="";
     $("oNum").textContent=o.order_number;$("oStat").textContent=({new:"Jauns",in_progress:"Darbā",ready:"Gatavs",delivered:"Nodots",cancelled:"Atcelts"})[o.status]||o.status;
     $("oDoc").textContent=o.doctor||"—";$("oPat").textContent=o.patient||"—";$("oCli").textContent=o.clinic||"—";
     const w=$("oWarn");w.textContent="";
@@ -351,7 +364,7 @@ $("findF").addEventListener("submit",async e=>{
 });
 
 $("q").addEventListener("input",renderParts);
-$("anaB").addEventListener("click",addAnalogs);
+$("anaB").addEventListener("click",()=>addAnalogs());
 $("allDs").addEventListener("click",()=>{if(saved)return;const c=chosen();const all=c.every(x=>x.ds);c.forEach(x=>{if(all)delete ds[x.code];else ds[x.code]=true});renderParts()});
 $("incPat").addEventListener("change",showMsg);
 
@@ -378,7 +391,7 @@ $("copyB").addEventListener("click",async()=>{
   catch(e){const r=document.createRange();r.selectNodeContents($("msg"));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Iezīmēts — kopē"}
   setTimeout(()=>{b.textContent="Kopēt tekstu"},2000);
 });
-$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};zt={};alt={};$("anaR").hidden=true;["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
+$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};zt={};alt={};anaDone={};exoAn=[];$("anaR").hidden=true;["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
 
 async function start(session){
   const c=$("conn");
