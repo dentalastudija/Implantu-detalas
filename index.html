@@ -112,11 +112,15 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
 .step output{width:28px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .dsb{margin-top:6px;min-height:36px;padding:0 12px;border-radius:99px;font-size:14px;font-weight:600;background:var(--bg);color:var(--mute);border:1px solid var(--line)}
 .dsb[aria-pressed=true]{background:var(--amb2);color:var(--amb);border-color:var(--amb)}
+.anaB{width:100%;margin:0 0 10px}.anaR{margin:-4px 0 10px;font-size:14px}
+.alt{margin-top:6px;min-height:36px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;padding:0 8px}
 .allds{min-height:36px;padding:0 12px;font-size:14px;background:none;color:var(--blue);text-decoration:underline}
 </style>
 <section class="card" id="partsC" hidden>
   <h2>Izvēlies detaļas</h2>
   <p class="mute" style="margin:-4px 0 10px">Izvēlētajai detaļai atzīmē <b>No DS</b>, ja to nodrošina Dentālā Studija.</p>
+  <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus izvēlētajiem implantiem</button>
+  <p class="anaR" id="anaR" hidden></p>
   <input type="search" id="q" placeholder="Meklēt pēc koda vai nosaukuma" aria-label="Meklēt detaļu">
   <p class="fee" id="fee"></p>
   <ul class="parts" id="parts"></ul>
@@ -158,7 +162,7 @@ a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;bor
 {
 const $=id=>document.getElementById(id);
 const SB_URL="https://vlpvndwbqemlyahckafa.supabase.co",SB_KEY="sb_publishable_oNQ1pHPMARgcnJaoc6mVSg_xVcVUqhG";
-let sb=null,cat=[],order=null,qty={},ds={},zt={},saved=false;
+let sb=null,cat=[],order=null,qty={},ds={},zt={},alt={},saved=false;
 async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw error;return data}
 const errText=e=>{const s=String(e&&(e.message||e.code)||e);if(/Failed to fetch|NetworkError/i.test(s))return "Nav interneta savienojuma";return s.slice(0,160)};
 
@@ -176,6 +180,9 @@ function renderParts(){
       b.setAttribute("aria-pressed",ds[p.code]?"true":"false");
       b.textContent=ds[p.code]?"✓ No DS"+(p.is_variobase?" · +80 €/gab.":""):"No DS?";
       b.onclick=()=>{if(saved)return;ds[p.code]=!ds[p.code];renderParts()};d.append(b)}
+    if(n&&alt[p.code]&&alt[p.code].length>1){const s=document.createElement("select");s.className="alt";s.setAttribute("aria-label","Analoga izmērs");
+      alt[p.code].forEach(c=>{const q=cat.find(x=>x.code===c);if(!q)return;const o=document.createElement("option");o.value=c;o.textContent=(c===p.code?"":"Mainīt uz: ")+q.code+" "+q.name;s.append(o)});
+      s.value=p.code;s.onchange=()=>swapCode(p.code,s.value);d.append(document.createElement("br"),s)}
     const st=document.createElement("div");st.className="step";
     const mi=document.createElement("button");mi.type="button";mi.textContent="−";mi.setAttribute("aria-label","Mazāk "+p.code);
     const o=document.createElement("output");o.textContent=n;
@@ -186,7 +193,70 @@ function renderParts(){
   if(!ul.children.length){const li=document.createElement("li");li.className="mute";li.textContent="Nekas nav atrasts";ul.append(li)}
   update();
 }
-function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c]}renderParts()}
+function anaFor(p){
+  const n=p.name,b=p.brand||"",t=n+" "+p.code;
+  if(/analogs|skrūve|\bscrew\b(?!-)/i.test(n))return null;
+  const mua=/multi|ZrBase|TSMTB|TSMSBC|AMUA|MUAAR|TSMA|GS\d\dMA|\.\d{4}S\b|037\.041/i.test(t)&&!/Mini Conical/i.test(n);
+  const sec=/scan|nospieduma|Multi Ti Base|ZrBase/i.test(n);
+  let a=null;
+  if(/Novaloc/i.test(n))return null;
+  if(b==="Euroteknika")a=["ANA_007U"];
+  else if(b.startsWith("MegaGen"))a=mua?["RELA300"]:["CANIAR4009"];
+  else if(b==="Osstem TS")a=mua?["TSMDLA"]:/Mini/i.test(n)?["TSDLA350","TSDLA300"]:["TSDLA400"];
+  else if(b==="Neodent GM"){
+    if(/Mini Conical/i.test(n))a=["101.092"];
+    else if(/Ø3\.5/.test(n))a=["101.103","101.089","101.090"];
+    else if(/Ø5\.5/.test(n))a=["101.090","101.089","101.103"];
+    else a=["101.089","101.103","101.090"];
+  }
+  else if(b.startsWith("Straumann")){
+    if(mua)a=/Ø3\.5/.test(n)?["025.0007"]:["025.0008"];
+    else if(b==="Straumann")a=/\(WB\)|[^/]WB Ø/.test(n)?["065.0024","065.0023"]:["065.0023","065.0024"];
+    else if(/\bSC\b/.test(n))a=["025.0024"];
+    else if(/\bNC\b/.test(n))a=["025.2102"];
+    else if(/\bRC\b/.test(n))a=["025.4102"];
+    else if(/\bRN\b/.test(n))a=["048.129"];
+    else if(/\bWN\b/.test(n))a=["048.172"];
+    else if(/NT\/RT\/WT/.test(n))a=["036.2100","036.1102","036.2102"];
+    else if(/^NT\b/.test(n))a=["036.1102"];
+    else if(/^RT\b/.test(n))a=["036.2100"];
+    else if(/^WT\b/.test(n))a=["036.2102"];
+  }
+  if(!a)return null;a=a.filter(c=>cat.some(x=>x.code===c));
+  return a.length?{codes:a,sec}:null;
+}
+function addAnalogs(){
+  if(saved)return;
+  const g={};const skipped=[];
+  cat.filter(p=>qty[p.code]).forEach(p=>{
+    if(/analogs/i.test(p.name))return;
+    const m=anaFor(p);
+    if(!m){if(!/skrūve|\bscrew\b(?!-)/i.test(p.name))skipped.push(p.code);return}
+    const k=m.codes[0];const e=g[k]||(g[k]={codes:m.codes,pri:0,sec:0,teeth:new Set(),allT:true});
+    e[m.sec?"sec":"pri"]+=qty[p.code];
+    if(zt[p.code])String(zt[p.code]).split(",").map(x=>x.trim()).filter(Boolean).forEach(x=>e.teeth.add(x));else e.allT=false;
+  });
+  const added=[];
+  Object.entries(g).forEach(([k,e])=>{
+    const cur=e.codes.find(c=>qty[c])||k;
+    let n=e.pri||e.sec;if(e.allT&&e.teeth.size)n=e.teeth.size;
+    if((qty[cur]||0)<n){qty[cur]=n;added.push(cur)}
+    if(e.teeth.size&&!zt[cur])zt[cur]=[...e.teeth].sort().join(",");
+    if(e.codes.length>1)alt[cur]=e.codes;
+  });
+  const r=$("anaR");r.hidden=false;
+  if(!Object.keys(g).length){r.className="anaR warn";r.textContent="Vispirms izvēlies Ti base, abatmentu vai scanbody — tad varēšu pielikt analogu."}
+  else{r.className="anaR ok";r.textContent=added.length?`Pievienoti digitālie analogi: ${added.map(c=>c+" × "+qty[c]).join(", ")}.`:"Analogi jau ir sarakstā.";
+    if(Object.keys(g).some(k=>g[k].codes.length>1))r.textContent+=" Pārbaudi izmēru — pie analoga var izvēlēties citu.";}
+  if(skipped.length)r.textContent+=` Bez analoga: ${skipped.join(", ")}.`;
+  renderParts();
+}
+function swapCode(from,to){
+  if(saved||from===to)return;
+  qty[to]=(qty[to]||0)+qty[from];if(ds[from])ds[to]=true;if(zt[from]&&!zt[to])zt[to]=zt[from];alt[to]=alt[from];
+  delete qty[from];delete ds[from];delete zt[from];delete alt[from];renderParts();
+}
+function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c];delete alt[c]}renderParts()}
 function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code],teeth:zt[p.code]||""}))}
 function update(){
   const c=chosen();const tot=c.reduce((s,x)=>s+x.qty,0);const vb=c.filter(x=>x.vb&&x.ds).reduce((s,x)=>s+x.qty,0);
@@ -242,7 +312,7 @@ $("findF").addEventListener("submit",async e=>{
   try{
     const o=await rpc("implant_lookup",{p_num:n});
     if(!o){fm.className="mute err";fm.textContent="Orderis DS-P"+n.padStart(4,"0")+" nav atrasts";return}
-    fm.textContent="";order=o;saved=false;qty={};ds={};zt={};$("note").value="";$("q").value="";
+    fm.textContent="";order=o;saved=false;qty={};ds={};zt={};alt={};$("anaR").hidden=true;$("note").value="";$("q").value="";
     $("oNum").textContent=o.order_number;$("oStat").textContent=({new:"Jauns",in_progress:"Darbā",ready:"Gatavs",delivered:"Nodots",cancelled:"Atcelts"})[o.status]||o.status;
     $("oDoc").textContent=o.doctor||"—";$("oPat").textContent=o.patient||"—";$("oCli").textContent=o.clinic||"—";
     const w=$("oWarn");w.textContent="";
@@ -257,6 +327,7 @@ $("findF").addEventListener("submit",async e=>{
 });
 
 $("q").addEventListener("input",renderParts);
+$("anaB").addEventListener("click",addAnalogs);
 $("incPat").addEventListener("change",showMsg);
 
 $("saveB").addEventListener("click",async()=>{
@@ -282,7 +353,7 @@ $("copyB").addEventListener("click",async()=>{
   catch(e){const r=document.createRange();r.selectNodeContents($("msg"));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Iezīmēts — kopē"}
   setTimeout(()=>{b.textContent="Kopēt tekstu"},2000);
 });
-$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};zt={};["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
+$("newB").addEventListener("click",()=>{order=null;saved=false;qty={};ds={};zt={};alt={};$("anaR").hidden=true;["ord","partsC","msgC"].forEach(id=>{$(id).hidden=true});$("ord").style.display="none";$("bar").hidden=true;$("num").value="";$("num").focus();scrollTo({top:0,behavior:"smooth"})});
 
 async function start(session){
   const c=$("conn");
