@@ -343,8 +343,9 @@ function showExo(ex){
   src.textContent=ex.folder+(ex.mtime?" · "+new Date(ex.mtime).toLocaleDateString("lv-LV"):"");card.append(src);
   const ul=document.createElement("ul");
   ex.teeth.forEach(t=>{const li=document.createElement("li");
-    const disp=cleanDisp(t.display);
-    li.textContent="Zobs "+t.tooth+": "+disp+((t.items&&t.items.length)?"":" — nav atrasts katalogā, izvēlies manuāli");
+    const segs=cleanDisp(t.display).split(": ");const size=segs.length>1?segs.slice(1).join(" "):segs[0];
+    const codes=(t.items||[]).map(i=>cat.find(p=>p.code===i.code)).filter(p=>p&&!/analogs|skrūve|\bscrew\b(?!-)|scan ?body|scan post|nospieduma/i.test(p.name)).map(p=>p.code);
+    li.textContent=(codes.length?codes.join(", ")+" · ":"")+size+(codes.length?"":" — nav atrasts katalogā, izvēlies manuāli")+" — zobs "+t.tooth;
     ul.append(li)});
   card.append(ul);
   const known=(ex.items||[]).filter(x=>cat.some(p=>p.code===x.code));
