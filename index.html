@@ -141,9 +141,9 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
 </section>
 <section class="card" id="anaC" hidden>
   <h2>Digitālie analogi</h2>
-  <p class="mute" style="margin:-4px 0 10px">Analogam <b>No DS</b> atzīmē atsevišķi — tas var nākt no piegādātāja arī tad, ja bāze ir no DS.</p>
+  <p class="mute" style="margin:-4px 0 10px">Analogi tiek pasūtīti no piegādātāja.</p>
   <div class="sel" id="selA" hidden>
-    <div class="hd"><h3>Izvēlētie analogi</h3><button class="allds" id="allDsA" type="button">Visi analogi no DS</button></div>
+    <div class="hd"><h3>Izvēlētie analogi</h3><button class="allds" id="allDsA" type="button" hidden>Visi analogi no DS</button></div>
     <ul id="selAL"></ul>
   </div>
   <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus visām bāzēm</button>
@@ -204,7 +204,7 @@ function renderList(ul,qi,an){
     if(p.is_variobase){const v=document.createElement("span");v.className="vb";v.textContent="Variobase";nm.append(v)}
     const cd=document.createElement("div");cd.className="cd";cd.textContent=p.code+(p.brand?" · "+p.brand:"")+(n&&zt[p.code]?" · zobs "+zt[p.code]:"");
     d.append(nm,cd);
-    if(n){const b=document.createElement("button");b.type="button";b.className="dsb";
+    if(n&&!an){const b=document.createElement("button");b.type="button";b.className="dsb";
       b.setAttribute("aria-pressed",ds[p.code]?"true":"false");
       b.textContent=ds[p.code]?"✓ No DS"+(p.is_variobase?" · +80 €/gab.":""):"No DS?";
       b.onclick=()=>{if(saved)return;ds[p.code]=!ds[p.code];renderParts()};d.append(b)}
@@ -224,7 +224,7 @@ function renderSel(){
   const isA=x=>/analogs/i.test(x.name);const all=chosen();const c=all.filter(x=>!isA(x)),ca=all.filter(isA);
   $("sel").hidden=!c.length;$("selA").hidden=!ca.length;$("selL").textContent="";$("selAL").textContent="";
   all.forEach(x=>{const ul=$(isA(x)?"selAL":"selL");const li=document.createElement("li");if(x.ds)li.className="ds";
-    const lb=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=x.ds;cb.disabled=saved;
+    const lb=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=x.ds;cb.disabled=saved;if(isA(x))cb.hidden=true;
     cb.onchange=()=>{if(saved)return;ds[x.code]=cb.checked;if(!cb.checked)delete ds[x.code];renderParts()};
     const t=document.createElement("span");t.textContent=`${x.code} — ${x.name}`+(x.teeth?` · zobs ${x.teeth.split(",").join(", ")}`:"")+(x.ds?" · no DS"+(x.vb?" (+80 €/gab.)":""):"");
     lb.append(cb,t);const q=document.createElement("span");q.className="q";q.textContent=x.qty+" gab.";
@@ -305,7 +305,7 @@ function swapCode(from,to){
   Object.keys(anaDone).forEach(k=>{if(anaDone[k]===from)anaDone[k]=to});delete qty[from];delete ds[from];delete zt[from];delete alt[from];renderParts();
 }
 function setQ(c,n){if(saved)return;qty[c]=Math.max(0,Math.min(99,n));if(!qty[c]){delete qty[c];delete ds[c];delete zt[c];delete alt[c];delete anaDone[c]}renderParts()}
-function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code],teeth:zt[p.code]||""}))}
+function chosen(){return cat.filter(p=>qty[p.code]).map(p=>({code:p.code,name:p.name,qty:qty[p.code],vb:p.is_variobase,ds:!!ds[p.code]&&!/analogs/i.test(p.name),teeth:zt[p.code]||""}))}
 function update(){
   const c=chosen();const tot=c.reduce((s,x)=>s+x.qty,0);const vb=c.filter(x=>x.vb&&x.ds).reduce((s,x)=>s+x.qty,0);
   const nds=c.filter(x=>x.ds).reduce((s,x)=>s+x.qty,0);
