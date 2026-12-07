@@ -114,11 +114,25 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
 .dsb[aria-pressed=true]{background:var(--amb2);color:var(--amb);border-color:var(--amb)}
 .anaB{width:100%;margin:0 0 10px}.anaR{margin:-4px 0 10px;font-size:14px}
 .alt{margin-top:6px;min-height:36px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;padding:0 8px}
+.sel{margin:0 0 12px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.sel h3{margin:0;font:600 15px "Inter Tight",Inter,sans-serif}
+.sel .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.sel ul{list-style:none;margin:0;padding:0}
+.sel li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.sel li:first-child{border-top:0}
+.sel label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer;min-height:44px}
+.sel input{width:22px;height:22px;flex:none;accent-color:var(--amb)}
+.sel .q{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sel li.ds{color:var(--amb)}
 .allds{min-height:36px;padding:0 12px;font-size:14px;background:none;color:var(--blue);text-decoration:underline}
 </style>
 <section class="card" id="partsC" hidden>
   <h2>Izvēlies detaļas</h2>
-  <p class="mute" style="margin:-4px 0 10px">Izvēlētajai detaļai atzīmē <b>No DS</b>, ja to nodrošina Dentālā Studija.</p>
+  <p class="mute" style="margin:-4px 0 10px">Ieķeksē <b>No DS</b> detaļām, ko nodrošina Dentālā Studija.</p>
+  <div class="sel" id="sel" hidden>
+    <div class="hd"><h3>Izvēlētās detaļas</h3><button class="allds" id="allDs" type="button">Visas no DS</button></div>
+    <ul id="selL"></ul>
+  </div>
   <button class="sec anaB" id="anaB" type="button">+ Pievienot analogus izvēlētajiem implantiem</button>
   <p class="anaR" id="anaR" hidden></p>
   <input type="search" id="q" placeholder="Meklēt pēc koda vai nosaukuma" aria-label="Meklēt detaļu">
@@ -191,7 +205,17 @@ function renderParts(){
     st.append(mi,o,pl);li.append(d,st);ul.append(li);
   });
   if(!ul.children.length){const li=document.createElement("li");li.className="mute";li.textContent="Nekas nav atrasts";ul.append(li)}
-  update();
+  renderSel();update();
+}
+function renderSel(){
+  const c=chosen();const box=$("sel");box.hidden=!c.length;const ul=$("selL");ul.textContent="";
+  c.forEach(x=>{const li=document.createElement("li");if(x.ds)li.className="ds";
+    const lb=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=x.ds;cb.disabled=saved;
+    cb.onchange=()=>{if(saved)return;ds[x.code]=cb.checked;if(!cb.checked)delete ds[x.code];renderParts()};
+    const t=document.createElement("span");t.textContent=`${x.code} — ${x.name}`+(x.teeth?` · zobs ${x.teeth.split(",").join(", ")}`:"")+(x.ds?" · no DS"+(x.vb?" (+80 €/gab.)":""):"");
+    lb.append(cb,t);const q=document.createElement("span");q.className="q";q.textContent=x.qty+" gab.";
+    li.append(lb,q);ul.append(li)});
+  const all=c.length&&c.every(x=>x.ds);const b=$("allDs");b.textContent=all?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved;
 }
 function anaFor(p){
   const n=p.name,b=p.brand||"",t=n+" "+p.code;
@@ -328,6 +352,7 @@ $("findF").addEventListener("submit",async e=>{
 
 $("q").addEventListener("input",renderParts);
 $("anaB").addEventListener("click",addAnalogs);
+$("allDs").addEventListener("click",()=>{if(saved)return;const c=chosen();const all=c.every(x=>x.ds);c.forEach(x=>{if(all)delete ds[x.code];else ds[x.code]=true});renderParts()});
 $("incPat").addEventListener("change",showMsg);
 
 $("saveB").addEventListener("click",async()=>{
