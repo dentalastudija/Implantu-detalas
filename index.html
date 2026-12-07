@@ -55,6 +55,14 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
 .exo .src{font-size:12px;color:var(--mute)}.exo button{margin-top:10px;width:100%}
 .warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--amb2);color:var(--amb);font-size:14px}
 .err{color:var(--red)}
+.prev{margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line)}
+.prev h3{margin:0 0 4px;font:600 15px "Inter Tight",Inter,sans-serif}
+.prev .it{border-top:1px solid var(--line);padding:10px 0 2px}.prev .it:first-of-type{border-top:0}
+.prev .at{font-size:12px;color:var(--mute)}
+.prev pre{white-space:pre-wrap;font:13px/1.45 Inter,sans-serif;margin:4px 0 6px}
+.prev .del{min-height:40px;padding:0 14px;font-size:14px;background:none;color:var(--red);border:1px solid currentColor}
+.prev .del.sure{background:var(--red);color:light-dark(#fff,#1a0505)}
+.prev .hint{font-size:12px;color:var(--mute);margin:4px 0 0}
 </style>
 <div class="top"><h1>Implantu detaļas</h1><span class="mute">dspasutijums</span></div>
 <p class="mute" id="conn" style="margin:6px 0 0">Savienojas…</p>
@@ -86,6 +94,7 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
     <dt>Klīnika</dt><dd id="oCli"></dd>
   </dl>
   <div id="oWarn"></div>
+  <div id="oPrev"></div>
   <div id="oExo"></div>
 </section>
 
@@ -332,6 +341,31 @@ function message(){
 }
 function showMsg(){const t=message();const none=/nav ko pasūtīt/.test(t);$("waB").hidden=none;$("copyB").hidden=none;$("msg").textContent=t;$("waB").href="https://wa.me/?text="+encodeURIComponent(t)}
 
+function renderPrev(){
+  const box=$("oPrev");box.textContent="";const pv=(order&&order.previous)||[];if(!pv.length)return;
+  const w=document.createElement("div");w.className="prev";
+  const h=document.createElement("h3");h.textContent=`Jau saglabāts šim orderim (${pv.length}×)`;w.append(h);
+  pv.forEach(r=>{const it=document.createElement("div");it.className="it";
+    const at=document.createElement("div");at.className="at";at.textContent=new Date(r.at).toLocaleString("lv-LV",{dateStyle:"short",timeStyle:"short"});
+    const pre=document.createElement("pre");pre.textContent=r.comment||(r.items||[]).map(x=>`• ${x.code} — ${x.qty} gab.`).join("\n");
+    const b=document.createElement("button");b.type="button";b.className="del";b.textContent="Dzēst komentāru";
+    const hint=document.createElement("p");hint.className="hint";hint.hidden=true;
+    hint.textContent=r.ti_base_added?(order.has_pavadzime?`Ti base ${r.ti_base_added*80} € pozīcija paliks orderī (pavadzīme jau izrakstīta).`:`Tiks noņemta arī Straumann Ti base pozīcija × ${r.ti_base_added} (${r.ti_base_added*80} €).`):"";
+    let armed=false,t=null;
+    b.onclick=async()=>{
+      if(!armed){armed=true;b.classList.add("sure");b.textContent="Tiešām dzēst?";hint.hidden=!hint.textContent;t=setTimeout(()=>{armed=false;b.classList.remove("sure");b.textContent="Dzēst komentāru";hint.hidden=true},5000);return}
+      clearTimeout(t);b.disabled=true;b.textContent="Dzēš…";
+      try{const res=await rpc("implant_delete",{p_id:r.id});
+        order.previous=order.previous.filter(x=>x.id!==r.id);order.ti_base_qty=Math.max(0,(order.ti_base_qty||0)-(res.ti_base_removed||0));
+        renderPrev();update();
+        const m=document.createElement("p");m.className=res.warning?"warn":"ok";m.style.margin="8px 0 0";
+        m.textContent="Komentārs izdzēsts."+(res.ti_base_removed?` Noņemts Ti base × ${res.ti_base_removed}.`:"")+(res.warning?" "+res.warning:"");
+        $("oPrev").append(m);setTimeout(()=>m.remove(),6000);
+      }catch(err){b.disabled=false;b.textContent="Neizdevās — mēģināt vēlreiz";armed=false;b.classList.remove("sure")}
+    };
+    it.append(at,pre,b,hint);w.append(it)});
+  box.append(w);
+}
 function cleanDisp(d){
   const sb=/scan ?body|scan post|\bSB\b|\bIO\b/i;
   return String(d||"").replace(/®/g,"").split(":")
@@ -379,7 +413,7 @@ $("findF").addEventListener("submit",async e=>{
     const w=$("oWarn");w.textContent="";
     const add=t=>{const p=document.createElement("p");p.className="warn";p.textContent=t;w.append(p)};
     if(o.has_pavadzime)add("Šim orderim pavadzīme jau ir izrakstīta, tāpēc 80 € automātiski netiks pievienoti.");
-    if(o.previous&&o.previous.length)add(`Šim orderim detaļas jau pasūtītas ${o.previous.length}× (pēdējo reizi ${new Date(o.previous[0].at).toLocaleString("lv-LV",{dateStyle:"short",timeStyle:"short"})}).`);
+    renderPrev();
     ["ord","partsC","anaC","noteC"].forEach(id=>{$(id).hidden=false});$("ord").style.display="block";$("msgC").hidden=true;$("bar").hidden=false;
     showExo(o.exocad);
     renderParts();$("ord").scrollIntoView({behavior:"smooth",block:"start"});
