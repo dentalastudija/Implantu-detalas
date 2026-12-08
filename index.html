@@ -328,6 +328,7 @@ function update(){
 
 function message(){
   const c=chosen();const L=["*Implantu detaļu pasūtījums*","Orderis: "+order.order_number];
+  if(order.clinic)L.push("Zobārstniecība: "+order.clinic);
   if(order.doctor)L.push("Ārsts: "+order.doctor);
   if($("incPat").checked&&order.patient)L.push("Pacients: "+order.patient);
   const ln=x=>`• ${x.code} — ${x.name} — ${x.qty} gab.`+(x.teeth?" — zobs "+x.teeth.split(",").join(", "):"")+(x.ds?" — no DS":"");
