@@ -250,7 +250,7 @@ function renderSel(){
 function anaFor(p){
   const n=p.name,b=p.brand||"",t=n+" "+p.code;
   if(/analogs|skrūve|\bscrew\b(?!-)/i.test(n))return null;
-  const mua=/multi|ZrBase|TSMTB|TSMSBC|AMUA|MUAAR|TSMA|GS\d\dMA|\.\d{4}S\b|037\.041/i.test(t)&&!/Mini Conical/i.test(n);
+  const mua=/multi|ZrBase|TSMTB|TSMSBC|AMUA|MUAAR|TSMA|GS\d\dMA|\.\d{4}S\b|037\.041|\bSRA\b|023\.00[34]\d/i.test(t)&&!/Mini Conical/i.test(n);
   const sec=/scan|nospieduma|Multi Ti Base|ZrBase/i.test(n);
   let a=null;
   if(/Novaloc/i.test(n))return null;
@@ -467,7 +467,7 @@ async function start(session){
   c.className="mute";c.textContent="Ielādē katalogu…";
   try{
     cat=await rpc("implant_catalog");
-    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas · versija 09.12b `;
+    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas · versija 09.12c `;
     const lo=document.createElement("button");lo.type="button";lo.className="lo";lo.textContent="Iziet";
     lo.onclick=async()=>{await sb.auth.signOut();location.reload()};
     c.append(sp,lo);$("findF").hidden=false;$("num").focus();
