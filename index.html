@@ -141,7 +141,7 @@ dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0;font-weight:500}
   <h2>Izvēlies detaļas</h2>
   <p class="mute" style="margin:-4px 0 10px">Ieķeksē <b>No DS</b> detaļām, ko nodrošina Dentālā Studija.</p>
   <div class="sel" id="sel" hidden>
-    <div class="hd"><h3>Izvēlētās detaļas</h3><button class="allds" id="allDs" type="button">Visas no DS</button></div>
+    <div class="hd"><h3>Izvēlētās detaļas · No DS noliktavas</h3><button class="allds" id="allDs" type="button">Visas no DS</button></div>
     <ul id="selL"></ul>
   </div>
   <input type="search" id="q" placeholder="Meklēt pēc koda vai nosaukuma" aria-label="Meklēt detaļu">
@@ -231,7 +231,8 @@ function renderList(ul,qi,an){
 }
 function renderSel(){
   const isA=x=>/analogs/i.test(x.name);const all=chosen();const c=all.filter(x=>!isA(x)),ca=all.filter(isA);
-  $("sel").hidden=!c.length;$("selA").hidden=!ca.length;$("selL").textContent="";$("selAL").textContent="";
+  $("sel").hidden=!order;$("selA").hidden=!ca.length;$("selL").textContent="";$("selAL").textContent="";
+  if(!c.length){const li=document.createElement("li");li.className="mute";li.style.fontSize="14px";li.textContent="Vēl nav izvēlēta neviena detaļa — izvēlies zemāk vai no exocad. Tad šeit varēsi atzīmēt “No DS” (no Dentālās Studijas noliktavas).";$("selL").append(li)}
   all.forEach(x=>{const ul=$(isA(x)?"selAL":"selL");const li=document.createElement("li");if(x.ds)li.className="ds";
     const lb=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=x.ds;cb.disabled=saved;if(isA(x))cb.hidden=true;
     cb.onchange=()=>{if(saved)return;ds[x.code]=cb.checked;if(!cb.checked)delete ds[x.code];renderParts()};
@@ -243,7 +244,7 @@ function renderSel(){
       const done=anaDone[x.code]&&qty[anaDone[x.code]];ab.disabled=saved||!!done;ab.textContent=done?"✓ analogs":"+ analogs";
       ab.setAttribute("aria-label","Pievienot analogu detaļai "+x.code);ab.onclick=()=>addAnalogs([x.code]);li.append(ab)}
     li.append(q);ul.append(li)});
-  const b=$("allDs");b.textContent=c.length&&c.every(x=>x.ds)?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved;
+  const b=$("allDs");b.textContent=c.length&&c.every(x=>x.ds)?"Noņemt visiem No DS":"Visas no DS";b.disabled=saved||!c.length;
   const ba=$("allDsA");ba.textContent=ca.length&&ca.every(x=>x.ds)?"Noņemt analogiem No DS":"Visi analogi no DS";ba.disabled=saved;
 }
 function anaFor(p){
