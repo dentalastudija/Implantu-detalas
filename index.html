@@ -464,7 +464,7 @@ async function start(session){
   c.className="mute";c.textContent="Ielādē katalogu…";
   try{
     cat=await rpc("implant_catalog");
-    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas `;
+    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas · versija 09.12 `;
     const lo=document.createElement("button");lo.type="button";lo.className="lo";lo.textContent="Iziet";
     lo.onclick=async()=>{await sb.auth.signOut();location.reload()};
     c.append(sp,lo);$("findF").hidden=false;$("num").focus();
