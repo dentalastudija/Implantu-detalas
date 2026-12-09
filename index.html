@@ -395,10 +395,13 @@ function showExo(ex){
   if(ex.teeth_mismatch){
     const w=document.createElement("p");w.className="warn";w.style.margin="8px 0 0";
     w.textContent="Uzmanību: exocad projekta zobi nesakrīt ar ordera zobiem. Iespējams, tas ir cits darbs.";card.append(w);
-  }else if(known.length&&!Object.keys(qty).length){fill()}
+  }
+  // detaļas no exocad vienmēr atzīmē automātiski — atliek tikai atzīmēt "No DS"
+  if(known.length&&!Object.keys(qty).length)fill();
   if(known.length){const b=document.createElement("button");b.type="button";b.className="sec";
-    b.textContent=ex.teeth_mismatch?"Tomēr atzīmēt šīs detaļas":"Atzīmēts sarakstā ✓ — atzīmēt vēlreiz";
-    b.onclick=()=>{if(!saved){fill();b.textContent="Atzīmēts sarakstā ✓"}};card.append(b)}
+    const unfill=()=>{known.forEach(x=>{delete qty[x.code];delete zt[x.code];delete ds[x.code];delete alt[x.code];delete anaDone[x.code]});renderParts()};
+    let on=true;const lbl=()=>{b.textContent=on?(ex.teeth_mismatch?"Noņemt šīs detaļas (cits darbs)":"Atzīmēts sarakstā ✓ — noņemt"):"Atzīmēt šīs detaļas"};lbl();
+    b.onclick=()=>{if(saved)return;if(on)unfill();else fill();on=!on;lbl()};card.append(b)}
   box.append(card);
 }
 $("findF").addEventListener("submit",async e=>{
@@ -464,7 +467,7 @@ async function start(session){
   c.className="mute";c.textContent="Ielādē katalogu…";
   try{
     cat=await rpc("implant_catalog");
-    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas · versija 09.12 `;
+    c.textContent="";const sp=document.createElement("span");sp.textContent=(session.user.email||"")+` · ${cat.length} detaļas · versija 09.12b `;
     const lo=document.createElement("button");lo.type="button";lo.className="lo";lo.textContent="Iziet";
     lo.onclick=async()=>{await sb.auth.signOut();location.reload()};
     c.append(sp,lo);$("findF").hidden=false;$("num").focus();
